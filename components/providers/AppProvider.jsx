@@ -102,9 +102,7 @@ export default function AppProvider({ children }) {
   const confirmResolve = useRef(null);
 
   useEffect(() => {
-    let m = '';
-    try { m = localStorage.getItem('payrolldesk.month') || ''; } catch {}
-    setMonthState(/^\d{4}-\d{2}$/.test(m) ? m : currentMonth());
+    setMonthState(currentMonth());
   }, []);
 
   const setMonth = useCallback((m) => {
