@@ -1,12 +1,13 @@
 'use client';
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarDays, History, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CalendarDays, FileUp, History, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useApp } from '@/components/providers/AppProvider';
 import DeptBadge from '@/components/ui/DeptBadge';
 import EmployeeModal from '@/components/modals/EmployeeModal';
 import Select from '@/components/ui/Select';
 import { api } from '@/lib/api';
+import { parseExcel } from '@/lib/utils/parseExcel';
 import { COMPANIES, getDepts } from '@/lib/utils/constants';
 import { fmtDate, inr } from '@/lib/utils/format';
 
@@ -16,7 +17,32 @@ export default function EmployeesPage() {
   const [q, setQ] = useState('');
   const [dept, setDept] = useState('');
   const [company, setCompany] = useState('');
-  const [modal, setModal] = useState(null); // null | 'new' | employee
+  const [modal, setModal] = useState(null);
+  const fileRef = useRef(null);
+  const [importing, setImporting] = useState(false);
+
+  async function importExcel(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setImporting(true);
+    try {
+      const { rows, warnings } = await parseExcel(file);
+      if (!rows.length) { toast('No employee rows found in the file', 'error'); return; }
+      let created = 0, updated = 0;
+      const current = await api.listEmployees();
+      for (const p of rows) {
+        const existing = current.find((x) => x.name.trim().toLowerCase() === p.name.toLowerCase());
+        const data = { name: p.name, designation: p.designation, dept: p.dept, place: p.place, ctc: p.ctc ?? 0, doj: p.doj, bankName: p.bankName, accountNo: p.accountNo, ifsc: p.ifsc };
+        if (existing) { await api.updateEmployee(existing.id, data); updated++; }
+        else { await api.createEmployee(data); created++; }
+      }
+      if (warnings.length) toast(`${warnings[0]}`, 'warn');
+      toast(`Imported ${rows.length} employees — ${created} new, ${updated} updated`);
+      load();
+    } catch (ex) { toast(ex.message, 'error'); }
+    finally { setImporting(false); }
+  } // null | 'new' | employee
 
   const load = useCallback(async () => {
     try { setEmps(await api.listEmployees()); } catch (e) { toast(e.message, 'error'); setEmps([]); }
@@ -50,7 +76,11 @@ export default function EmployeesPage() {
           <h1 className="h1">Employees</h1>
           <p className="sub">{emps ? `${emps.length} employee${emps.length === 1 ? '' : 's'} on record` : 'Loading…'}</p>
         </div>
-        <button className="btn primary" onClick={() => setModal('new')}><Plus size={16} /> Add employee</button>
+        <button className="btn" onClick={() => fileRef.current?.click()} disabled={importing}>
+            <FileUp size={16} /> {importing ? 'Importing…' : 'Import Excel'}
+          </button>
+          <button className="btn primary" onClick={() => setModal('new')}><Plus size={16} /> Add employee</button>
+          <input ref={fileRef} type="file" accept=".xlsx,.xls" hidden onChange={importExcel} />
       </div>
 
       <div className="filters">
