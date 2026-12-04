@@ -168,7 +168,7 @@ export default function SettingsPage() {
           <div><b>Absent</b> = Day − Present − Leave − CL</div>
           <div><b>Total Working</b> = Present + EW + CL</div>
           <div><b>Day Deduction</b> = (Leave × 1) + (Absent × <b style={{ color: 'var(--blue)' }}>{s.deductionPerAbsent}</b>)</div>
-          <div><b>Total Attendance</b> = Day − Leave − (Absent × {s.deductionPerAbsent}) + EW + CL</div>
+          <div><b>Total Attendance</b> = Day − Leave − (Absent × {s.deductionPerAbsent})</div>
           <div><b>Net Salary</b> = Per Day Rate × Total Attendance</div>
           <div><b>CL</b> = <b style={{ color: 'var(--blue)' }}>{s.clPerMonth}</b> day/month after <b style={{ color: 'var(--blue)' }}>{s.clAfterMonths}</b> months from DOJ</div>
         </div>

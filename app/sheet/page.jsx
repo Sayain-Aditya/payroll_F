@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarCheck, CalendarHeart, CalendarPlus, Lock, Plus, Search, Trash2 } from 'lucide-react';
+import { CalendarCheck, CalendarHeart, CalendarPlus, Lock, LockOpen, Plus, Search, Trash2 } from 'lucide-react';
 import { useApp } from '@/components/providers/AppProvider';
 import DeptBadge from '@/components/ui/DeptBadge';
 import EditableCell from '@/components/ui/EditableCell';
@@ -51,6 +51,7 @@ export default function SheetPage() {
   const [pick, setPick] = useState('');
   const [busy, setBusy] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [locking, setLocking] = useState(false);
   const [showHolidays, setShowHolidays] = useState(false);
 
   const load = useCallback(async () => {
@@ -85,7 +86,7 @@ export default function SheetPage() {
   async function syncFromDaily() {
     setSyncing(true);
     try {
-      const res = await api.syncMonth(month);
+      const res = await api.syncMonth(month, company || null);
       if (!res.synced) { toast('No daily attendance found for this month', 'warn'); return; }
       toast(`Synced ${res.synced} employee${res.synced > 1 ? 's' : ''} from daily attendance`);
       await load();
@@ -117,6 +118,32 @@ export default function SheetPage() {
     } catch (e) {
       toast(e.message, 'error');
     }
+  }
+
+  async function lockAll() {
+    setLocking(true);
+    try {
+      await Promise.all(shown.filter((r) => !r.manualOverride).map((r) => api.setOverride(r.id, month)));
+      await load();
+      toast(`All ${company ? company + ' ' : ''}rows locked`);
+    } catch (e) { toast(e.message, 'error'); }
+    finally { setLocking(false); }
+  }
+
+  async function unlockAll() {
+    const ok = await confirm({
+      title: 'Unlock rows',
+      message: `Unlock all ${company ? company + ' ' : ''}rows? The next daily sync will overwrite any manual edits.`,
+      okLabel: 'Unlock all',
+    });
+    if (!ok) return;
+    setLocking(true);
+    try {
+      await Promise.all(shown.filter((r) => r.manualOverride).map((r) => api.resetOverride(r.id, month)));
+      await load();
+      toast(`All ${company ? company + ' ' : ''}rows unlocked`);
+    } catch (e) { toast(e.message, 'error'); }
+    finally { setLocking(false); }
   }
 
   async function setOverride(r) {
@@ -179,8 +206,14 @@ export default function SheetPage() {
           <button className="btn primary" disabled={!remaining.length || busy} onClick={() => add(remaining.map((e) => e.id))}>
             <CalendarPlus size={16} /> Add all ({remaining.length})
           </button>
-          <button className="btn" disabled={syncing} onClick={syncFromDaily} title="Pull present/absent/leave counts from daily attendance marks">
-            <CalendarCheck size={16} /> {syncing ? 'Syncing…' : 'Sync from daily'}
+          <button className="btn" disabled={syncing} onClick={syncFromDaily} title={company ? `Sync ${company} employees from daily attendance` : 'Pull present/absent/leave counts from daily attendance marks'}>
+            <CalendarCheck size={16} /> {syncing ? 'Syncing…' : company ? `Sync ${company}` : 'Sync from daily'}
+          </button>
+          <button className="btn" disabled={locking || !shown.length} onClick={unlockAll} title={`Unlock ${company || 'all'} rows`}>
+            <LockOpen size={15} /> {locking ? '…' : company ? `Unlock ${company}` : 'Unlock all'}
+          </button>
+          <button className="btn" disabled={locking || !shown.length} onClick={lockAll} title={`Lock ${company || 'all'} rows`}>
+            <Lock size={15} /> {locking ? '…' : company ? `Lock ${company}` : 'Lock all'}
           </button>
           {!IS_MOCK && (
             <button className="btn" onClick={() => setShowHolidays(true)} title="Manage paid holidays for this month">

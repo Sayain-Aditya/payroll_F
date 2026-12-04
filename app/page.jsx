@@ -7,7 +7,7 @@ import DeptBadge from '@/components/ui/DeptBadge';
 import { BarChart } from '@/components/features/charts';
 import AlertsCard from '@/components/features/AlertsCard';
 import { api } from '@/lib/api';
-import { DEPTS } from '@/lib/utils/constants';
+import { COMPANIES, DEPTS } from '@/lib/utils/constants';
 import { inr, monthLabel, num } from '@/lib/utils/format';
 
 const agg = (rows) => rows.reduce((s, r) => ({
@@ -75,6 +75,10 @@ export default function Dashboard() {
   }, [month, version, toast]);
 
   const total = useMemo(() => agg(rows || []), [rows]);
+  const companies = useMemo(() => {
+    const names = [...new Set((rows || []).map((r) => r.company || 'Unassigned'))];
+    return names.map((n) => ({ name: n, ...agg((rows || []).filter((r) => (r.company || 'Unassigned') === n)) })).sort((a, b) => b.net - a.net);
+  }, [rows]);
   const depts = useMemo(() => {
     const names = [...new Set((rows || []).map((r) => r.dept || 'Other'))].sort((a, b) => order(a) - order(b));
     return names.map((n) => ({ name: n, ...agg((rows || []).filter((r) => (r.dept || 'Other') === n)) }));
@@ -147,6 +151,38 @@ export default function Dashboard() {
         <Stat label="PAID ATTENDANCE" rawValue={total.days ? (total.present / total.days) * 100 : 0} fmt={(v) => total.days ? `${v.toFixed(1)}%` : '—'} icon={Percent} delay={240} />
         <Stat label="ABSENT DAYS" rawValue={total.absent} fmt={num} icon={CalendarX2} delay={300} />
       </div>
+
+      <h2 className="h2 anim" style={{ animationDelay: '340ms' }}>Companies</h2>
+      {companies.length === 0 ? (
+        <div className="card empty-card anim" style={{ animationDelay: '360ms' }}>No company data for {monthLabel(month)} yet.</div>
+      ) : (
+        <>
+          <div className="dept-grid">
+            {companies.map((c, i) => (
+              <div key={c.name} className="card dept-card anim" style={{ animationDelay: `${360 + i * 60}ms` }}>
+                <div className="dept-top">
+                  <span style={{ fontWeight: 700, fontSize: 14, color: '#1e293b' }}>{c.name}</span>
+                  <span className="muted small">{c.n} staff</span>
+                </div>
+                <div className="label">NET PAYROLL</div>
+                <div className="dept-net mono"><CountUp value={c.net} fmt={inr} delay={360 + i * 60} /></div>
+                <dl>
+                  <div><dt>Gross CTC</dt><dd className="mono"><CountUp value={c.gross} fmt={inr} delay={360 + i * 60} /></dd></div>
+                  <div><dt>Present days</dt><dd className="mono"><CountUp value={c.present} fmt={num} delay={360 + i * 60} /></dd></div>
+                  <div><dt>Absent days</dt><dd className="mono red"><CountUp value={c.absent} fmt={num} delay={360 + i * 60} /></dd></div>
+                </dl>
+              </div>
+            ))}
+          </div>
+          <div className="card anim" style={{ animationDelay: `${360 + companies.length * 60}ms`, marginBottom: 24 }}>
+            <div className="card-head">
+              <h3>Company — Gross CTC vs Net Payroll</h3>
+              <div className="legend"><span><i style={{ background: '#93c5fd' }} />Gross CTC</span><span><i style={{ background: '#1d4ed8' }} />Net payroll</span></div>
+            </div>
+            <BarChart groups={companies.map((c) => ({ label: c.name, a: c.gross, b: c.net }))} />
+          </div>
+        </>
+      )}
 
       <h2 className="h2 anim" style={{ animationDelay: '340ms' }}>Departments</h2>
       {depts.length === 0 ? (
