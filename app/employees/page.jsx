@@ -20,7 +20,8 @@ export default function EmployeesPage() {
   const [modal, setModal] = useState(null);
   const fileRef = useRef(null);
   const [importing, setImporting] = useState(false);
-  const [importCompany, setImportCompany] = useState(null); // null = closed, '' = open
+  const [importCompany, setImportCompany] = useState(null);
+  const [importErrors, setImportErrors] = useState(null); // null | { errors[], warnings[], created, updated }
   const pendingCompany = useRef('');
 
   function openImportPicker() { setImportCompany(''); }
@@ -40,19 +41,24 @@ export default function EmployeesPage() {
       const { rows, warnings } = await parseExcel(file);
       if (!rows.length) { toast('No employee rows found in the file', 'error'); return; }
       let created = 0, updated = 0;
+      const errors = [];
       const current = await api.listEmployees();
       const co = pendingCompany.current;
       for (const p of rows) {
-        const existing = current.find((x) => x.name.trim().toLowerCase() === p.name.toLowerCase());
-        const data = { name: p.name, designation: p.designation, dept: p.dept, place: p.place, ctc: p.ctc ?? 0, doj: p.doj, bankName: p.bankName, accountNo: p.accountNo, ifsc: p.ifsc, company: co };
-        if (existing) { await api.updateEmployee(existing.id, data); updated++; }
-        else { await api.createEmployee(data); created++; }
+        try {
+          const existing = current.find((x) => x.name.trim().toLowerCase() === p.name.toLowerCase());
+          const data = { name: p.name, designation: p.designation, dept: p.dept, place: p.place, ctc: p.ctc ?? 0, doj: p.doj, bankName: p.bankName, accountNo: p.accountNo, ifsc: p.ifsc, company: co };
+          if (existing) { await api.updateEmployee(existing.id, data); updated++; }
+          else { await api.createEmployee(data); created++; }
+        } catch (rowErr) {
+          errors.push({ name: p.name, message: rowErr.message });
+        }
       }
-      if (warnings.length) toast(`${warnings[0]}`, 'warn');
-      toast(`Imported ${rows.length} employees — ${created} new, ${updated} updated`);
       load();
-    } catch (ex) { toast(ex.message, 'error'); }
-    finally { setImporting(false); }
+      setImportErrors({ errors, warnings, created, updated, total: rows.length });
+    } catch (ex) {
+      setImportErrors({ errors: [{ name: 'File', message: ex.message }], warnings: [], created: 0, updated: 0, total: 0 });
+    } finally { setImporting(false); }
   }
 
   const load = useCallback(async () => {
@@ -108,6 +114,48 @@ export default function EmployeesPage() {
             <div className="import-title">Importing employees…</div>
             <div className="import-sub">Reading employee data from Excel</div>
             <div className="import-dots"><span /><span /><span /></div>
+          </div>
+        </div>
+      )}
+      {importErrors && (
+        <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && setImportErrors(null)}>
+          <div className="modal" style={{ maxWidth: 480 }}>
+            <div className="modal-head">
+              <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                {importErrors.errors.length ? <span style={{ color: 'var(--red)' }}>Import completed with errors</span> : <span style={{ color: 'var(--green)' }}>Import successful</span>}
+              </h3>
+            </div>
+            <div style={{ display: 'flex', gap: 16, marginBottom: 14, fontSize: 13 }}>
+              <span style={{ color: 'var(--green)', fontWeight: 600 }}>✓ {importErrors.created} created</span>
+              <span style={{ color: 'var(--blue)', fontWeight: 600 }}>↻ {importErrors.updated} updated</span>
+              {importErrors.errors.length > 0 && <span style={{ color: 'var(--red)', fontWeight: 600 }}>✗ {importErrors.errors.length} failed</span>}
+            </div>
+            {importErrors.errors.length > 0 && (
+              <div style={{ marginBottom: 12 }}>
+                <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 6, color: 'var(--red)' }}>Errors</div>
+                <div style={{ display: 'grid', gap: 6, maxHeight: 180, overflowY: 'auto' }}>
+                  {importErrors.errors.map((err, i) => (
+                    <div key={i} style={{ background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: 8, padding: '7px 12px', fontSize: 13 }}>
+                      <span style={{ fontWeight: 600, color: '#dc2626' }}>{err.name}</span>
+                      <span style={{ color: '#7f1d1d', marginLeft: 8 }}>{err.message}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            {importErrors.warnings.length > 0 && (
+              <div style={{ marginBottom: 12 }}>
+                <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 6, color: '#d97706' }}>Warnings</div>
+                <div style={{ display: 'grid', gap: 6, maxHeight: 140, overflowY: 'auto' }}>
+                  {importErrors.warnings.map((w, i) => (
+                    <div key={i} style={{ background: '#fffbeb', border: '1px solid #fcd34d', borderRadius: 8, padding: '7px 12px', fontSize: 13, color: '#92400e' }}>{w}</div>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="modal-foot">
+              <button className="btn primary" onClick={() => setImportErrors(null)}>Done</button>
+            </div>
           </div>
         </div>
       )}
