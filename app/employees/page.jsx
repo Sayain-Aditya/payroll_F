@@ -91,7 +91,27 @@ export default function EmployeesPage() {
             <FileUp size={16} /> {importing ? 'Importing…' : 'Import Excel'}
           </button>
           <button className="btn primary" onClick={() => setModal('new')}><Plus size={16} /> Add employee</button>
-          {importCompany !== null && (
+          <input ref={fileRef} type="file" accept=".xlsx,.xls" hidden onChange={importExcel} />
+      </div>
+
+      {importing && (
+        <div className="overlay">
+          <div className="import-modal">
+            <div className="import-excel">
+              <div className="doc">
+                <div className="doc-row h" />
+                {[...Array(7)].map((_, i) => <div key={i} className="doc-row" style={{ width: `${65 + (i % 3) * 15}%` }} />)}
+              </div>
+              <div className="scan-line" />
+              <div className="corner" />
+            </div>
+            <div className="import-title">Importing employees…</div>
+            <div className="import-sub">Reading employee data from Excel</div>
+            <div className="import-dots"><span /><span /><span /></div>
+          </div>
+        </div>
+      )}
+      {importCompany !== null && (
         <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && setImportCompany(null)}>
           <div className="modal" style={{ maxWidth: 340 }}>
             <div className="modal-head"><h3>Select Company</h3></div>
@@ -114,8 +134,6 @@ export default function EmployeesPage() {
           </div>
         </div>
       )}
-      <input ref={fileRef} type="file" accept=".xlsx,.xls" hidden onChange={importExcel} />
-      </div>
 
       <div className="filters">
         <label className="search"><Search size={16} /><input placeholder="Search employees" value={q} onChange={(e) => setQ(e.target.value)} /></label>
