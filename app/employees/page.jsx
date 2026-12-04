@@ -20,6 +20,16 @@ export default function EmployeesPage() {
   const [modal, setModal] = useState(null);
   const fileRef = useRef(null);
   const [importing, setImporting] = useState(false);
+  const [importCompany, setImportCompany] = useState(null); // null = closed, '' = open
+  const pendingCompany = useRef('');
+
+  function openImportPicker() { setImportCompany(''); }
+
+  function onCompanyConfirm(co) {
+    pendingCompany.current = co;
+    setImportCompany(null);
+    fileRef.current?.click();
+  }
 
   async function importExcel(e) {
     const file = e.target.files?.[0];
@@ -31,9 +41,10 @@ export default function EmployeesPage() {
       if (!rows.length) { toast('No employee rows found in the file', 'error'); return; }
       let created = 0, updated = 0;
       const current = await api.listEmployees();
+      const co = pendingCompany.current;
       for (const p of rows) {
         const existing = current.find((x) => x.name.trim().toLowerCase() === p.name.toLowerCase());
-        const data = { name: p.name, designation: p.designation, dept: p.dept, place: p.place, ctc: p.ctc ?? 0, doj: p.doj, bankName: p.bankName, accountNo: p.accountNo, ifsc: p.ifsc };
+        const data = { name: p.name, designation: p.designation, dept: p.dept, place: p.place, ctc: p.ctc ?? 0, doj: p.doj, bankName: p.bankName, accountNo: p.accountNo, ifsc: p.ifsc, company: co };
         if (existing) { await api.updateEmployee(existing.id, data); updated++; }
         else { await api.createEmployee(data); created++; }
       }
@@ -42,7 +53,7 @@ export default function EmployeesPage() {
       load();
     } catch (ex) { toast(ex.message, 'error'); }
     finally { setImporting(false); }
-  } // null | 'new' | employee
+  }
 
   const load = useCallback(async () => {
     try { setEmps(await api.listEmployees()); } catch (e) { toast(e.message, 'error'); setEmps([]); }
@@ -76,11 +87,34 @@ export default function EmployeesPage() {
           <h1 className="h1">Employees</h1>
           <p className="sub">{emps ? `${emps.length} employee${emps.length === 1 ? '' : 's'} on record` : 'Loading…'}</p>
         </div>
-        <button className="btn" onClick={() => fileRef.current?.click()} disabled={importing}>
+        <button className="btn" onClick={openImportPicker} disabled={importing}>
             <FileUp size={16} /> {importing ? 'Importing…' : 'Import Excel'}
           </button>
           <button className="btn primary" onClick={() => setModal('new')}><Plus size={16} /> Add employee</button>
-          <input ref={fileRef} type="file" accept=".xlsx,.xls" hidden onChange={importExcel} />
+          {importCompany !== null && (
+        <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && setImportCompany(null)}>
+          <div className="modal" style={{ maxWidth: 340 }}>
+            <div className="modal-head"><h3>Select Company</h3></div>
+            <div style={{ marginBottom: 16 }}>
+              <label style={{ display: 'grid', gap: 6, fontWeight: 500, color: '#334155' }}>
+                Company
+                <select value={importCompany} onChange={(e) => setImportCompany(e.target.value)}
+                  style={{ border: '1px solid var(--line)', borderRadius: 10, padding: '9px 12px', background: '#fff', fontSize: 14 }}>
+                  <option value="">— Select company —</option>
+                  {COMPANIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </label>
+            </div>
+            <div className="modal-foot">
+              <button className="btn" onClick={() => setImportCompany(null)}>Cancel</button>
+              <button className="btn primary" disabled={!importCompany} onClick={() => onCompanyConfirm(importCompany)}>
+                <FileUp size={15} /> Choose File
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      <input ref={fileRef} type="file" accept=".xlsx,.xls" hidden onChange={importExcel} />
       </div>
 
       <div className="filters">
