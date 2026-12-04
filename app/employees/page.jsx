@@ -18,6 +18,7 @@ export default function EmployeesPage() {
   const [dept, setDept] = useState('');
   const [company, setCompany] = useState('');
   const [modal, setModal] = useState(null);
+  const [selected, setSelected] = useState(new Set());
   const fileRef = useRef(null);
   const [importing, setImporting] = useState(false);
   const [importCompany, setImportCompany] = useState(null);
@@ -67,6 +68,7 @@ export default function EmployeesPage() {
   useEffect(() => { load(); }, [load, version]);
 
   const shown = useMemo(() => {
+    setSelected(new Set());
     const s = q.trim().toLowerCase();
     return (emps || []).filter((e) =>
       (!dept || e.dept === dept) &&
@@ -85,6 +87,33 @@ export default function EmployeesPage() {
     try { await api.deleteEmployee(e.id); toast(`${e.name} deleted`); refresh(); } catch (ex) { toast(ex.message, 'error'); }
   }
 
+  async function removeSelected() {
+    const ids = [...selected];
+    const ok = await confirm({
+      title: `Delete ${ids.length} employee${ids.length > 1 ? 's' : ''}`,
+      message: `Delete ${ids.length} employee${ids.length > 1 ? 's' : ''} and all their attendance records? This cannot be undone.`,
+      variant: 'delete',
+      okLabel: 'Delete',
+    });
+    if (!ok) return;
+    let failed = 0;
+    for (const id of ids) {
+      try { await api.deleteEmployee(id); } catch { failed++; }
+    }
+    setSelected(new Set());
+    if (failed) toast(`${failed} deletion${failed > 1 ? 's' : ''} failed`, 'error');
+    else toast(`${ids.length} employee${ids.length > 1 ? 's' : ''} deleted`);
+    refresh();
+  }
+
+  function toggleSelect(id) {
+    setSelected((prev) => { const s = new Set(prev); s.has(id) ? s.delete(id) : s.add(id); return s; });
+  }
+
+  function toggleAll() {
+    setSelected((prev) => prev.size === shown.length ? new Set() : new Set(shown.map((e) => e.id)));
+  }
+
   return (
     <>
       <div className="page-head">
@@ -93,6 +122,11 @@ export default function EmployeesPage() {
           <h1 className="h1">Employees</h1>
           <p className="sub">{emps ? `${emps.length} employee${emps.length === 1 ? '' : 's'} on record` : 'Loading…'}</p>
         </div>
+        {selected.size > 0 && (
+          <button className="btn danger" onClick={removeSelected}>
+            <Trash2 size={16} /> Delete {selected.size} selected
+          </button>
+        )}
         <button className="btn" onClick={openImportPicker} disabled={importing}>
             <FileUp size={16} /> {importing ? 'Importing…' : 'Import Excel'}
           </button>
@@ -200,13 +234,19 @@ export default function EmployeesPage() {
         <table className="sheet emp-table">
           <thead>
             <tr>
+              <th style={{ width: 36, textAlign: 'center' }}>
+                <input type="checkbox" checked={shown.length > 0 && selected.size === shown.length} onChange={toggleAll} />
+              </th>
               <th className="l">Sr.</th><th className="l">Name</th><th className="l">Company</th><th className="l">Designation</th><th className="l">Dept.</th>
               <th className="l">Place</th><th>CTC/Month</th><th className="l doj">DOJ</th><th className="l">Bank</th><th className="l">Account No.</th><th className="l">IFSC</th><th />
             </tr>
           </thead>
           <tbody>
             {shown.map((e, i) => (
-              <tr key={e.id}>
+              <tr key={e.id} style={selected.has(e.id) ? { background: 'var(--blue-soft, #eff6ff)' } : {}}>
+                <td style={{ textAlign: 'center' }}>
+                  <input type="checkbox" checked={selected.has(e.id)} onChange={() => toggleSelect(e.id)} />
+                </td>
                 <td className="l sr">{i + 1}</td>
                 <td className="l"><Link href={`/employees/${e.id}`} className="nm link">{e.name}</Link></td>
                 <td className="l place">{e.company || <span className="muted">—</span>}</td>
@@ -226,8 +266,8 @@ export default function EmployeesPage() {
                 </td>
               </tr>
             ))}
-            {emps && !shown.length && <tr><td colSpan={12} className="empty">{emps.length ? 'No employees match your search.' : 'No employees yet. Click “Add employee” or import an Excel file.'}</td></tr>}
-            {!emps && <tr><td colSpan={12} className="empty">Loading…</td></tr>}
+            {emps && !shown.length && <tr><td colSpan={13} className="empty">{emps.length ? 'No employees match your search.' : 'No employees yet. Click “Add employee” or import an Excel file.'}</td></tr>}
+            {!emps && <tr><td colSpan={13} className="empty">Loading…</td></tr>}
           </tbody>
         </table>
         </div>
