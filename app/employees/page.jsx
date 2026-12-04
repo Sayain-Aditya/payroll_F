@@ -21,15 +21,9 @@ export default function EmployeesPage() {
   const [selected, setSelected] = useState(new Set());
   const fileRef = useRef(null);
   const [importing, setImporting] = useState(false);
-  const [importCompany, setImportCompany] = useState(null);
-  const [importErrors, setImportErrors] = useState(null); // null | { errors[], warnings[], created, updated }
-  const pendingCompany = useRef('');
+  const [importErrors, setImportErrors] = useState(null);
 
-  function openImportPicker() { setImportCompany(''); }
-
-  function onCompanyConfirm(co) {
-    pendingCompany.current = co;
-    setImportCompany(null);
+  function openImportPicker() {
     fileRef.current?.click();
   }
 
@@ -44,11 +38,10 @@ export default function EmployeesPage() {
       let created = 0, updated = 0;
       const errors = [];
       const current = await api.listEmployees();
-      const co = pendingCompany.current;
       for (const p of rows) {
         try {
           const existing = current.find((x) => x.name.trim().toLowerCase() === p.name.toLowerCase());
-          const data = { name: p.name, designation: p.designation, dept: p.dept, place: p.place, ctc: p.ctc ?? 0, doj: p.doj, bankName: p.bankName, accountNo: p.accountNo, ifsc: p.ifsc, company: co };
+          const data = { name: p.name, designation: p.designation, dept: p.dept, place: p.place, ctc: p.ctc ?? 0, doj: p.doj, bankName: p.bankName, accountNo: p.accountNo, ifsc: p.ifsc, remark: p.remark ?? '' };
           if (existing) { await api.updateEmployee(existing.id, data); updated++; }
           else { await api.createEmployee(data); created++; }
         } catch (rowErr) {
@@ -189,29 +182,6 @@ export default function EmployeesPage() {
             )}
             <div className="modal-foot">
               <button className="btn primary" onClick={() => setImportErrors(null)}>Done</button>
-            </div>
-          </div>
-        </div>
-      )}
-      {importCompany !== null && (
-        <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && setImportCompany(null)}>
-          <div className="modal" style={{ maxWidth: 340 }}>
-            <div className="modal-head"><h3>Select Company</h3></div>
-            <div style={{ marginBottom: 16 }}>
-              <label style={{ display: 'grid', gap: 6, fontWeight: 500, color: '#334155' }}>
-                Company
-                <select value={importCompany} onChange={(e) => setImportCompany(e.target.value)}
-                  style={{ border: '1px solid var(--line)', borderRadius: 10, padding: '9px 12px', background: '#fff', fontSize: 14 }}>
-                  <option value="">— Select company —</option>
-                  {COMPANIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
-              </label>
-            </div>
-            <div className="modal-foot">
-              <button className="btn" onClick={() => setImportCompany(null)}>Cancel</button>
-              <button className="btn primary" disabled={!importCompany} onClick={() => onCompanyConfirm(importCompany)}>
-                <FileUp size={15} /> Choose File
-              </button>
             </div>
           </div>
         </div>

@@ -118,6 +118,9 @@ export default function SettingsPage() {
             {numInput(s.fixedWorkingDays, set('fixedWorkingDays'), { min: 1, max: 31 })}
           </Field>
         )}
+        <Field label="Default days when adding to sheet" hint="The Day column value pre-filled when an employee is added to the monthly sheet (official guideline: 30)">
+          {numInput(s.defaultDays, set('defaultDays'), { min: 1, max: 31 })}
+        </Field>
       </Section>
 
       {/* Deductions */}
