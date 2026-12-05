@@ -10,7 +10,7 @@ export default function EmployeeModal({ employee, onClose, onSaved }) {
     name: employee?.name || '', designation: employee?.designation || '', dept: employee?.dept || 'Sales',
     place: employee?.place || '', ctc: employee?.ctc ?? '', doj: employee?.doj || '',
     bankName: employee?.bankName || '', accountNo: employee?.accountNo || '', ifsc: employee?.ifsc || '',
-    company: employee?.company || '',
+    company: employee?.company || '', remark: employee?.remark || '',
   });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -77,6 +77,7 @@ export default function EmployeeModal({ employee, onClose, onSaved }) {
               {COMPANIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </label>
+          <label className="full">Remark<input value={f.remark} onChange={set('remark')} placeholder="Optional note" maxLength={300} /></label>
         </div>
         <div style={{ borderTop: '1px solid var(--line)', margin: '12px 0 4px', paddingTop: 12, fontWeight: 600, fontSize: 13, color: 'var(--muted)', letterSpacing: '.04em' }}>BANK DETAILS</div>
         <div className="form-grid">

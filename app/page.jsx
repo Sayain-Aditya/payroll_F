@@ -247,12 +247,12 @@ export default function Dashboard() {
 
         <div className="card how anim" style={{ animationDelay: `${380 + depts.length * 60 + 140}ms` }}>
           <h3>How salary is calculated</h3>
-          <p><b>Absent</b> = Day − Present − EW − Leave − CL</p>
-          <p><b>Total Working</b> = Present + EW + CL</p>
-          <p><b>Day Deduction</b> = Absent × 1.5</p>
-          <p><b>Total Attendance</b> = Total Working − Day Deduction + Leave</p>
+          <p><b>Total Working</b> = Present + EW + CL + Holiday</p>
+          <p><b>Day Deduction</b> = Leave × 1 + Absent × 1.5</p>
+          <p><b>Total Attendance</b> = Day − Day Deduction</p>
           <p><b>Net Salary</b> = (CTC ÷ Day) × Total Attendance</p>
-          <p><b>CL</b> = 1 per month, only after 6 months from DOJ</p>
+          <p><b>CL</b> = 1 per month, eligible after 6 months from DOJ</p>
+          <p><b>Net Salary = 0</b> if no attendance entered</p>
           <button className="dashed" onClick={openImport}><UploadCloud size={18} /> Upload attendance Excel</button>
         </div>
       </div>
