@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useRouter } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, Trash2, XCircle } from 'lucide-react';
 import { api } from '@/lib/api';
-import { getSettings } from '@/lib/utils/settings';
+import { loadSettings } from '@/lib/utils/settings';
 import { currentMonth } from '@/lib/utils/format';
 
 const Ctx = createContext(null);
@@ -103,6 +103,7 @@ export default function AppProvider({ children }) {
 
   useEffect(() => {
     setMonthState(currentMonth());
+    loadSettings(); // pre-populate settings cache from server
   }, []);
 
   const setMonth = useCallback((m) => {

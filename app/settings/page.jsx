@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react';
 import { Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
 import { useApp } from '@/components/providers/AppProvider';
-import { DEFAULTS, getSettings, saveSettings } from '@/lib/utils/settings';
+import { api, IS_MOCK } from '@/lib/api';
+import { DEFAULTS, loadSettings, saveSettings, bustSettingsCache } from '@/lib/utils/settings';
 
 function Section({ title, hint, children }) {
   return (
@@ -46,7 +47,7 @@ export default function SettingsPage() {
   const [s, setS] = useState(null);
   const [newDept, setNewDept] = useState('');
 
-  useEffect(() => { setS(getSettings()); }, []);
+  useEffect(() => { loadSettings().then(setS); }, []);
   if (!s) return null;
 
   const set = (key) => (val) => setS((prev) => ({ ...prev, [key]: val }));
@@ -58,10 +59,15 @@ export default function SettingsPage() {
     setNewDept('');
   }
 
-  function save() {
-    saveSettings(s);
+  async function save() {
+    if (!IS_MOCK) {
+      try { await api.saveSettings(s); bustSettingsCache(); }
+      catch (e) { toast(e.message, 'error'); return; }
+    } else {
+      saveSettings(s);
+    }
     toast('Settings saved — all calculations updated');
-    refresh(); // triggers all pages to re-fetch and recalculate
+    refresh();
   }
 
   async function reset() {
@@ -71,7 +77,12 @@ export default function SettingsPage() {
       okLabel: 'Reset',
     });
     if (!ok) return;
-    saveSettings({ ...DEFAULTS });
+    if (!IS_MOCK) {
+      try { await api.saveSettings({ ...DEFAULTS }); bustSettingsCache(); }
+      catch (e) { toast(e.message, 'error'); return; }
+    } else {
+      saveSettings({ ...DEFAULTS });
+    }
     setS({ ...DEFAULTS });
     toast('Settings reset to defaults');
     refresh();
