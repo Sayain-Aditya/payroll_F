@@ -8,11 +8,12 @@ import { api } from '@/lib/api';
 import { COMPANIES, getDepts } from '@/lib/utils/constants';
 
 const STATUS = [
-  { key: 'present',  label: 'P', title: 'Present',  color: '#15803d', bg: '#dcfce7' },
-  { key: 'absent',   label: 'A', title: 'Absent',   color: '#dc2626', bg: '#fee2e2' },
-  { key: 'leave',    label: 'L', title: 'Leave',    color: '#d97706', bg: '#fef3c7' },
-  { key: 'halfday',  label: 'H', title: 'Half Day', color: '#7c3aed', bg: '#ede9fe' },
-  { key: 'holiday',  label: 'HO', title: 'Holiday', color: '#0369a1', bg: '#e0f2fe' },
+  { key: 'present',   label: 'P',  title: 'Present',    color: '#15803d', bg: '#dcfce7' },
+  { key: 'absent',    label: 'A',  title: 'Absent',     color: '#dc2626', bg: '#fee2e2' },
+  { key: 'leave',     label: 'L',  title: 'Leave',      color: '#d97706', bg: '#fef3c7' },
+  { key: 'halfday',   label: 'H',  title: 'Half Day',   color: '#7c3aed', bg: '#ede9fe' },
+  { key: 'holiday',   label: 'HO', title: 'Holiday',    color: '#0369a1', bg: '#e0f2fe' },
+  { key: 'extrawork', label: 'EW', title: 'Extra Work', color: '#b45309', bg: '#fef9c3' },
 ];
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -65,14 +66,14 @@ export default function AttendancePage() {
 
   async function save() {
     const records = Object.entries(dirty)
-      .filter(([, s]) => s !== null)
       .map(([employeeId, status]) => ({ employeeId, status }));
     if (!records.length) { toast('No changes to save', 'warn'); return; }
     setSaving(true);
     try {
       await api.saveDaily(date, records);
-      toast(`Saved attendance for ${records.length} employee${records.length > 1 ? 's' : ''}`);
-      // reload from DB to confirm persisted state
+      const changed = records.length;
+      const unmarked = records.filter((r) => r.status === null).length;
+      toast(`Saved${unmarked ? ` (${unmarked} unmarked)` : ''} for ${changed} employee${changed > 1 ? 's' : ''}`);
       const res = await api.getDaily(date, dept, company);
       setRows(res.data);
       setDirty({});
@@ -88,12 +89,12 @@ export default function AttendancePage() {
   }
 
   const counts = useMemo(() => {
-    const c = { present: 0, absent: 0, leave: 0, halfday: 0, holiday: 0, unmarked: 0 };
+    const c = { present: 0, absent: 0, leave: 0, halfday: 0, holiday: 0, extrawork: 0, unmarked: 0 };
     (rows || []).forEach((r) => r.status ? c[r.status]++ : c.unmarked++);
     return c;
   }, [rows]);
 
-  const dirtyCount = Object.keys(dirty).filter((k) => dirty[k] !== null).length;
+  const dirtyCount = Object.keys(dirty).length;
 
   return (
     <>
