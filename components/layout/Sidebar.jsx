@@ -3,14 +3,12 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard, CalendarDays, TableProperties,
-  Users, Settings, Download, FileUp, LogOut,
-  Landmark, ChevronDown, FileText,
+  Users, Settings, FileUp, LogOut,
+  Landmark, ChevronDown, FileText, BarChart3,
 } from 'lucide-react';
 import { useApp } from '@/components/providers/AppProvider';
-import { api, IS_MOCK } from '@/lib/api';
+import { IS_MOCK } from '@/lib/api';
 import { clearToken } from '@/lib/utils/auth';
-import { exportSheet, exportAttendanceSummary, exportDeptSummary } from '@/lib/utils/exportSheet';
-import { monthLabel } from '@/lib/utils/format';
 
 const NAV = [
   { href: '/',           label: 'Dashboard',     icon: LayoutDashboard },
@@ -18,40 +16,17 @@ const NAV = [
   { href: '/sheet',      label: 'Monthly Sheet',  icon: TableProperties },
   { href: '/employees',  label: 'Employees',      icon: Users },
   { href: '/payslip',    label: 'Payslips',       icon: FileText },
+  { href: '/reports',    label: 'Reports',        icon: BarChart3 },
   { href: '/settings',   label: 'Settings',       icon: Settings },
 ];
 
 export default function Sidebar() {
   const path = usePathname();
   const router = useRouter();
-  const { month, setMonth, openImport, toast } = useApp();
+  const { month, setMonth, openImport } = useApp();
   const active = (href) => href === '/' ? path === '/' : path.startsWith(href);
 
   function logout() { clearToken(); router.replace('/login'); }
-
-  async function onExport() {
-    try {
-      const rows = await api.getSheet(month);
-      if (!rows.length) return toast(`Nothing to export for ${monthLabel(month)}`, 'error');
-      await exportSheet(rows, month);
-    } catch (e) { toast(e.message, 'error'); }
-  }
-
-  async function onExportAttendance() {
-    try {
-      const rows = await api.getSheet(month);
-      if (!rows.length) return toast(`Nothing to export for ${monthLabel(month)}`, 'error');
-      await exportAttendanceSummary(rows, month);
-    } catch (e) { toast(e.message, 'error'); }
-  }
-
-  async function onExportDept() {
-    try {
-      const rows = await api.getSheet(month);
-      if (!rows.length) return toast(`Nothing to export for ${monthLabel(month)}`, 'error');
-      await exportDeptSummary(rows, month);
-    } catch (e) { toast(e.message, 'error'); }
-  }
 
   return (
     <aside className="sidebar">
@@ -91,15 +66,6 @@ export default function Sidebar() {
       <div className="sb-actions">
         <button className="sb-action-btn" onClick={openImport}>
           <FileUp size={16} /> Import Excel
-        </button>
-        <button className="sb-action-btn primary" onClick={onExport}>
-          <Download size={16} /> Export Sheet
-        </button>
-        <button className="sb-action-btn" onClick={onExportAttendance}>
-          <Download size={16} /> Attendance Summary
-        </button>
-        <button className="sb-action-btn" onClick={onExportDept}>
-          <Download size={16} /> Dept Salary Summary
         </button>
       </div>
 

@@ -40,6 +40,7 @@ export default function AttendancePage() {
   const [company, setCompany] = useState('');
   const [q, setQ] = useState('');
   const [rows, setRows] = useState(null);
+  const [saved, setSaved] = useState({}); // employeeId -> last saved status
   const [dirty, setDirty] = useState({}); // employeeId -> status
   const [saving, setSaving] = useState(false);
 
@@ -48,6 +49,7 @@ export default function AttendancePage() {
     try {
       const res = await api.getDaily(d, dp, co);
       setRows(res.data);
+      setSaved(Object.fromEntries(res.data.map((r) => [r.employeeId, r.status ?? null])));
       setDirty({});
     } catch (e) { toast(e.message, 'error'); setRows([]); }
   }, [toast]);
@@ -60,7 +62,12 @@ export default function AttendancePage() {
   }, [rows, q]);
 
   function setStatus(empId, status) {
-    setDirty((prev) => ({ ...prev, [empId]: status }));
+    setDirty((prev) => {
+      const next = { ...prev };
+      if (status === (saved[empId] ?? null)) delete next[empId];
+      else next[empId] = status;
+      return next;
+    });
     setRows((prev) => prev.map((r) => r.employeeId === empId ? { ...r, status } : r));
   }
 
@@ -82,9 +89,14 @@ export default function AttendancePage() {
   }
 
   function markAll(status) {
-    const updates = {};
-    shown.forEach((r) => { updates[r.employeeId] = status; });
-    setDirty((prev) => ({ ...prev, ...updates }));
+    setDirty((prev) => {
+      const next = { ...prev };
+      shown.forEach((r) => {
+        if (status === (saved[r.employeeId] ?? null)) delete next[r.employeeId];
+        else next[r.employeeId] = status;
+      });
+      return next;
+    });
     setRows((prev) => prev.map((r) => shown.find((s) => s.employeeId === r.employeeId) ? { ...r, status } : r));
   }
 

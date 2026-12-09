@@ -1,7 +1,8 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarCheck, CalendarHeart, CalendarPlus, Lock, LockOpen, Plus, Search, Trash2 } from 'lucide-react';
+import { CalendarCheck, CalendarHeart, CalendarPlus, Download, FileUp, Lock, LockOpen, Plus, Search, Trash2 } from 'lucide-react';
 import { useApp } from '@/components/providers/AppProvider';
+import { exportSheet } from '@/lib/utils/exportSheet';
 import DeptBadge from '@/components/ui/DeptBadge';
 import EditableCell from '@/components/ui/EditableCell';
 import Select from '@/components/ui/Select';
@@ -42,7 +43,8 @@ function RemarkCell({ r, onSave }) {
 }
 
 export default function SheetPage() {
-  const { month, version, toast, confirm } = useApp();
+  const { month, version, toast, confirm, openImport } = useApp();
+  const [exporting, setExporting] = useState(false);
   const [rows, setRows] = useState(null);
   const [emps, setEmps] = useState([]);
   const [q, setQ] = useState('');
@@ -197,30 +199,38 @@ export default function SheetPage() {
           <h1 className="h1">{monthLabel(month)}</h1>
           <p className="sub">Click any white cell to edit. Totals and net salary recalculate on save.</p>
         </div>
-        <div className="add-bar">
-          <Select value={pick} onChange={setPick} className="w-add" disabled={!remaining.length}>
-            <option value="">Add an employee…</option>
-            {remaining.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
-          </Select>
-          <button className="btn" disabled={!pick || busy} onClick={() => add([pick])}><Plus size={16} /> Add</button>
-          <button className="btn primary" disabled={!remaining.length || busy} onClick={() => add(remaining.map((e) => e.id))}>
-            <CalendarPlus size={16} /> Add all ({remaining.length})
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <button className="btn primary" onClick={openImport}>
+            <FileUp size={16} /> Import Excel
           </button>
-          <button className="btn" disabled={syncing} onClick={syncFromDaily} title={company ? `Sync ${company} employees from daily attendance` : 'Pull present/absent/leave counts from daily attendance marks'}>
-            <CalendarCheck size={16} /> {syncing ? 'Syncing…' : company ? `Sync ${company}` : 'Sync from daily'}
+          <button className="btn danger" disabled={exporting || !rows?.length} onClick={async () => { setExporting(true); try { await exportSheet(rows, month); } finally { setExporting(false); } }}>
+            <Download size={16} /> {exporting ? 'Exporting…' : 'Export Excel'}
           </button>
-          <button className="btn" disabled={locking || !shown.length} onClick={unlockAll} title={`Unlock ${company || 'all'} rows`}>
-            <LockOpen size={15} /> {locking ? '…' : company ? `Unlock ${company}` : 'Unlock all'}
-          </button>
-          <button className="btn" disabled={locking || !shown.length} onClick={lockAll} title={`Lock ${company || 'all'} rows`}>
-            <Lock size={15} /> {locking ? '…' : company ? `Lock ${company}` : 'Lock all'}
-          </button>
-          {!IS_MOCK && (
-            <button className="btn" onClick={() => setShowHolidays(true)} title="Manage paid holidays for this month">
-              <CalendarHeart size={16} /> Holidays
-            </button>
-          )}
         </div>
+      </div>
+      <div className="add-bar">
+        <Select value={pick} onChange={setPick} className="w-add" disabled={!remaining.length}>
+          <option value="">Add an employee…</option>
+          {remaining.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+        </Select>
+        <button className="btn" disabled={!pick || busy} onClick={() => add([pick])}><Plus size={16} /> Add</button>
+        <button className="btn primary" disabled={!remaining.length || busy} onClick={() => add(remaining.map((e) => e.id))}>
+          <CalendarPlus size={16} /> Add all ({remaining.length})
+        </button>
+        <button className="btn" disabled={syncing} onClick={syncFromDaily} title={company ? `Sync ${company} employees from daily attendance` : 'Pull present/absent/leave counts from daily attendance marks'}>
+          <CalendarCheck size={16} /> {syncing ? 'Syncing…' : company ? `Sync ${company}` : 'Sync from daily'}
+        </button>
+        <button className="btn" disabled={locking || !shown.length} onClick={unlockAll} title={`Unlock ${company || 'all'} rows`}>
+          <LockOpen size={15} /> {locking ? '…' : company ? `Unlock ${company}` : 'Unlock all'}
+        </button>
+        <button className="btn" disabled={locking || !shown.length} onClick={lockAll} title={`Lock ${company || 'all'} rows`}>
+          <Lock size={15} /> {locking ? '…' : company ? `Lock ${company}` : 'Lock all'}
+        </button>
+        {!IS_MOCK && (
+          <button className="btn" onClick={() => setShowHolidays(true)} title="Manage paid holidays for this month">
+            <CalendarHeart size={16} /> Holidays
+          </button>
+        )}
       </div>
 
       <div className="filters">
