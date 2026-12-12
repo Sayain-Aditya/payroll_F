@@ -103,7 +103,9 @@ export default function AppProvider({ children }) {
 
   useEffect(() => {
     setMonthState(currentMonth());
-    loadSettings(); // pre-populate settings cache from server
+    if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+      loadSettings();
+    }
   }, []);
 
   const setMonth = useCallback((m) => {
