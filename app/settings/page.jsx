@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
+import Select from '@/components/ui/Select';
 import { useApp } from '@/components/providers/AppProvider';
 import { api, IS_MOCK } from '@/lib/api';
 import { DEFAULTS, loadSettings, saveSettings, bustSettingsCache } from '@/lib/utils/settings';
@@ -36,10 +37,9 @@ const numInput = (val, onChange, { min = 0, max, step = 1 } = {}) => (
 );
 
 const sel = (val, onChange, options) => (
-  <select value={val} onChange={(e) => onChange(e.target.value)}
-    style={{ border: '1px solid var(--line)', borderRadius: 10, padding: '8px 12px', fontSize: 14, background: '#fff', minWidth: 220 }}>
+  <Select value={val} onChange={onChange} style={{ minWidth: 220 }}>
     {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-  </select>
+  </Select>
 );
 
 export default function SettingsPage() {

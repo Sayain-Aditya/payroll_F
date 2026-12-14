@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, useRef, useMemo, useCallback, memo } from 'react';
 import { Printer, X, FileText, Search, Zap, Pencil, Trash2, Save, CheckCircle2, User, Eye, PlusCircle } from 'lucide-react';
+import Select from '@/components/ui/Select';
 import { useApp } from '@/components/providers/AppProvider';
 import { api } from '@/lib/api';
 import { monthLabel } from '@/lib/utils/format';
@@ -455,11 +456,10 @@ function PayslipForm({ month, initial, source, existingId, onSaved, onClose }) {
               </label>
               <label style={{ display:'flex', flexDirection:'column', gap:3, fontSize:12 }}>
                 <span style={{ color:'#555' }}>Type</span>
-                <select className="ps-override-input" style={{ padding:'5px 8px', fontSize:12 }}
-                  value={newField.type} onChange={(e) => setNewField((p) => ({ ...p, type: e.target.value }))}>
+                <Select value={newField.type} onChange={(v) => setNewField((p) => ({ ...p, type: v }))} className="csel-sm">
                   <option value="earning">Earning</option>
                   <option value="deduction">Deduction</option>
-                </select>
+                </Select>
               </label>
               <button className="btn primary" style={{ padding:'5px 12px', fontSize:12, alignSelf:'flex-end' }} onClick={addCustomField}>Add</button>
               <button className="icon-btn" style={{ alignSelf:'flex-end', width:30, height:30 }} onClick={() => setAddingField(false)}><X size={13} /></button>
@@ -579,16 +579,14 @@ function SavedList({ month, onEdit, refresh }) {
 
       {list?.length > 0 && (
         <div style={{ display:'flex', gap:8, marginBottom:12 }}>
-          <select value={dept} onChange={(e) => setDept(e.target.value)}
-            style={{ fontSize:12, padding:'5px 10px', borderRadius:7, border:'1px solid #e2e8f0', background:'#fff', color:'#334155', cursor:'pointer' }}>
+          <Select value={dept} onChange={setDept} className="csel-sm">
             <option value="">All Departments</option>
             {getDepts().map((d) => <option key={d}>{d}</option>)}
-          </select>
-          <select value={company} onChange={(e) => setCompany(e.target.value)}
-            style={{ fontSize:12, padding:'5px 10px', borderRadius:7, border:'1px solid #e2e8f0', background:'#fff', color:'#334155', cursor:'pointer' }}>
+          </Select>
+          <Select value={company} onChange={setCompany} className="csel-sm">
             <option value="">All Companies</option>
             {COMPANIES.map((c) => <option key={c}>{c}</option>)}
-          </select>
+          </Select>
           {(dept || company) && (
             <button className="icon-btn" title="Clear filters" onClick={() => { setDept(''); setCompany(''); }}
               style={{ width:28, height:28, color:'#94a3b8' }}><X size={13} /></button>
@@ -732,16 +730,14 @@ function AutoTab({ month }) {
           <Search size={15} />
           <input placeholder="Search employee or dept…" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
-        <select value={dept} onChange={(e) => setDept(e.target.value)}
-          style={{ fontSize:12, padding:'5px 10px', borderRadius:7, border:'1px solid #e2e8f0', background:'#fff', color:'#334155', cursor:'pointer' }}>
+        <Select value={dept} onChange={setDept} className="csel-sm">
           <option value="">All Departments</option>
           {getDepts().map((d) => <option key={d}>{d}</option>)}
-        </select>
-        <select value={company} onChange={(e) => setCompany(e.target.value)}
-          style={{ fontSize:12, padding:'5px 10px', borderRadius:7, border:'1px solid #e2e8f0', background:'#fff', color:'#334155', cursor:'pointer' }}>
+        </Select>
+        <Select value={company} onChange={setCompany} className="csel-sm">
           <option value="">All Companies</option>
           {COMPANIES.map((c) => <option key={c}>{c}</option>)}
-        </select>
+        </Select>
         {(dept || company) && (
           <button className="icon-btn" title="Clear filters" onClick={() => { setDept(''); setCompany(''); }}
             style={{ width:28, height:28, color:'#94a3b8' }}><X size={13} /></button>

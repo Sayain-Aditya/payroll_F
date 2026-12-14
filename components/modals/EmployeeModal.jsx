@@ -70,13 +70,10 @@ export default function EmployeeModal({ employee, onClose, onSaved }) {
           <label>Place<input value={f.place} onChange={set('place')} placeholder="City" /></label>
           <label>CTC / month (₹)<input type="number" min="0" value={f.ctc} onChange={set('ctc')} placeholder="0" /></label>
           <label className="full">Date of joining<input type="date" value={f.doj} onChange={set('doj')} /></label>
-          <label className="full">Company
-            <select value={f.company} onChange={(e) => setF({ ...f, company: e.target.value })}
-              style={{ border: '1px solid var(--line)', borderRadius: 10, padding: '9px 12px', background: '#fff' }}>
+          <label className="full">Company<Select value={f.company} onChange={(v) => setF({ ...f, company: v })} placeholder="— Select company —">
               <option value="">— Select company —</option>
               {COMPANIES.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-          </label>
+            </Select></label>
           <label className="full">Remark<input value={f.remark} onChange={set('remark')} placeholder="Optional note" maxLength={300} /></label>
         </div>
         <div style={{ borderTop: '1px solid var(--line)', margin: '12px 0 4px', paddingTop: 12, fontWeight: 600, fontSize: 13, color: 'var(--muted)', letterSpacing: '.04em' }}>BANK DETAILS</div>

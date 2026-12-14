@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, FileUp, History, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { CalendarDays, FileUp, History, MoreVertical, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useApp } from '@/components/providers/AppProvider';
 import DeptBadge from '@/components/ui/DeptBadge';
 import EmployeeModal from '@/components/modals/EmployeeModal';
@@ -11,6 +11,67 @@ import { parseExcel } from '@/lib/utils/parseExcel';
 import { COMPANIES, getDepts } from '@/lib/utils/constants';
 import { fmtDate, inr } from '@/lib/utils/format';
 
+function EmpCard({ e, onEdit, onDelete, delay = 0 }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  const initials = e.name.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+  const color = '#111';
+
+  useEffect(() => {
+    if (!open) return;
+    const handler = (ev) => { if (ref.current && !ref.current.contains(ev.target)) setOpen(false); };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [open]);
+
+  return (
+    <div className="emp-card" style={{ animationDelay: `${delay}ms` }}>
+      <div className="emp-card-menu" ref={ref}>
+        <button className={`emp-card-dots${open ? ' open' : ''}`} onClick={() => setOpen((o) => !o)}>
+          <MoreVertical size={16} />
+        </button>
+        {open && (
+          <div className="emp-card-dropdown">
+            <Link href={`/employees/${e.id}`} className="emp-dd-item" onClick={() => setOpen(false)}>
+              <History size={14} /> Salary history
+            </Link>
+            <Link href={`/attendance/${e.id}`} className="emp-dd-item" onClick={() => setOpen(false)}>
+              <CalendarDays size={14} /> Attendance
+            </Link>
+            <button className="emp-dd-item" onClick={() => { setOpen(false); onEdit(e); }}>
+              <Pencil size={14} /> Edit
+            </button>
+            <button className="emp-dd-item danger" onClick={() => { setOpen(false); onDelete(e); }}>
+              <Trash2 size={14} /> Delete
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="emp-card-avatar" style={{ background: color }}>{initials}</div>
+
+      <Link href={`/employees/${e.id}`} className="emp-card-name">{e.name}</Link>
+      <div className="emp-card-role">{e.designation || <span className="muted">&mdash;</span>}</div>
+      <DeptBadge dept={e.dept} />
+
+      <div className="emp-card-stats">
+        <div className="emp-card-stat">
+          <span className="emp-card-stat-val mono">{inr(e.ctc)}</span>
+          <span className="emp-card-stat-lbl">CTC</span>
+        </div>
+        <div className="emp-card-stat">
+          <span className="emp-card-stat-val">{e.place || '—'}</span>
+          <span className="emp-card-stat-lbl">Place</span>
+        </div>
+        <div className="emp-card-stat">
+          <span className="emp-card-stat-val">{fmtDate(e.doj) || '—'}</span>
+          <span className="emp-card-stat-lbl">DOJ</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function EmployeesPage() {
   const { version, refresh, toast, confirm } = useApp();
   const [emps, setEmps] = useState(null);
@@ -18,14 +79,9 @@ export default function EmployeesPage() {
   const [dept, setDept] = useState('');
   const [company, setCompany] = useState('');
   const [modal, setModal] = useState(null);
-  const [selected, setSelected] = useState(new Set());
   const fileRef = useRef(null);
   const [importing, setImporting] = useState(false);
   const [importErrors, setImportErrors] = useState(null);
-
-  function openImportPicker() {
-    fileRef.current?.click();
-  }
 
   async function importExcel(e) {
     const file = e.target.files?.[0];
@@ -44,9 +100,7 @@ export default function EmployeesPage() {
           const data = { name: p.name, designation: p.designation, dept: p.dept, place: p.place, ctc: p.ctc ?? 0, doj: p.doj, bankName: p.bankName, accountNo: p.accountNo, ifsc: p.ifsc, remark: p.remark ?? '' };
           if (existing) { await api.updateEmployee(existing.id, data); updated++; }
           else { await api.createEmployee(data); created++; }
-        } catch (rowErr) {
-          errors.push({ name: p.name, message: rowErr.message });
-        }
+        } catch (rowErr) { errors.push({ name: p.name, message: rowErr.message }); }
       }
       load();
       setImportErrors({ errors, warnings, created, updated, total: rows.length });
@@ -61,7 +115,6 @@ export default function EmployeesPage() {
   useEffect(() => { load(); }, [load, version]);
 
   const shown = useMemo(() => {
-    setSelected(new Set());
     const s = q.trim().toLowerCase();
     return (emps || []).filter((e) =>
       (!dept || e.dept === dept) &&
@@ -70,41 +123,9 @@ export default function EmployeesPage() {
   }, [emps, q, dept, company]);
 
   async function remove(e) {
-    const ok = await confirm({
-      title: 'Delete employee',
-      message: `Delete ${e.name} and all their attendance records? This cannot be undone.`,
-      variant: 'delete',
-      okLabel: 'Delete',
-    });
+    const ok = await confirm({ title: 'Delete employee', message: `Delete ${e.name} and all their attendance records? This cannot be undone.`, variant: 'delete', okLabel: 'Delete' });
     if (!ok) return;
     try { await api.deleteEmployee(e.id); toast(`${e.name} deleted`); refresh(); } catch (ex) { toast(ex.message, 'error'); }
-  }
-
-  async function removeSelected() {
-    const ids = [...selected];
-    const ok = await confirm({
-      title: `Delete ${ids.length} employee${ids.length > 1 ? 's' : ''}`,
-      message: `Delete ${ids.length} employee${ids.length > 1 ? 's' : ''} and all their attendance records? This cannot be undone.`,
-      variant: 'delete',
-      okLabel: 'Delete',
-    });
-    if (!ok) return;
-    let failed = 0;
-    for (const id of ids) {
-      try { await api.deleteEmployee(id); } catch { failed++; }
-    }
-    setSelected(new Set());
-    if (failed) toast(`${failed} deletion${failed > 1 ? 's' : ''} failed`, 'error');
-    else toast(`${ids.length} employee${ids.length > 1 ? 's' : ''} deleted`);
-    refresh();
-  }
-
-  function toggleSelect(id) {
-    setSelected((prev) => { const s = new Set(prev); s.has(id) ? s.delete(id) : s.add(id); return s; });
-  }
-
-  function toggleAll() {
-    setSelected((prev) => prev.size === shown.length ? new Set() : new Set(shown.map((e) => e.id)));
   }
 
   return (
@@ -113,49 +134,41 @@ export default function EmployeesPage() {
         <div>
           <div className="eyebrow">Employee master</div>
           <h1 className="h1">Employees</h1>
-          <p className="sub">{emps ? `${emps.length} employee${emps.length === 1 ? '' : 's'} on record` : 'Loading…'}</p>
+          <p className="sub">{emps ? `${emps.length} employee${emps.length === 1 ? '' : 's'} on record` : 'Loading\u2026'}</p>
         </div>
-        {selected.size > 0 && (
-          <button className="btn danger" onClick={removeSelected}>
-            <Trash2 size={16} /> Delete {selected.size} selected
-          </button>
-        )}
-        <button className="btn" onClick={openImportPicker} disabled={importing}>
-            <FileUp size={16} /> {importing ? 'Importing…' : 'Import Excel'}
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button className="btn" onClick={() => fileRef.current?.click()} disabled={importing}>
+            <FileUp size={16} /> {importing ? 'Importing\u2026' : 'Import Excel'}
           </button>
           <button className="btn primary" onClick={() => setModal('new')}><Plus size={16} /> Add employee</button>
           <input ref={fileRef} type="file" accept=".xlsx,.xls" hidden onChange={importExcel} />
+        </div>
       </div>
 
       {importing && (
         <div className="overlay">
           <div className="import-modal">
             <div className="import-excel">
-              <div className="doc">
-                <div className="doc-row h" />
-                {[...Array(7)].map((_, i) => <div key={i} className="doc-row" style={{ width: `${65 + (i % 3) * 15}%` }} />)}
-              </div>
-              <div className="scan-line" />
-              <div className="corner" />
+              <div className="doc"><div className="doc-row h" />{[...Array(7)].map((_, i) => <div key={i} className="doc-row" style={{ width: `${65 + (i % 3) * 15}%` }} />)}</div>
+              <div className="scan-line" /><div className="corner" />
             </div>
-            <div className="import-title">Importing employees…</div>
+            <div className="import-title">Importing employees\u2026</div>
             <div className="import-sub">Reading employee data from Excel</div>
             <div className="import-dots"><span /><span /><span /></div>
           </div>
         </div>
       )}
+
       {importErrors && (
         <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && setImportErrors(null)}>
           <div className="modal" style={{ maxWidth: 480 }}>
             <div className="modal-head">
-              <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                {importErrors.errors.length ? <span style={{ color: 'var(--red)' }}>Import completed with errors</span> : <span style={{ color: 'var(--green)' }}>Import successful</span>}
-              </h3>
+              <h3>{importErrors.errors.length ? <span style={{ color: 'var(--red)' }}>Import completed with errors</span> : <span style={{ color: 'var(--green)' }}>Import successful</span>}</h3>
             </div>
             <div style={{ display: 'flex', gap: 16, marginBottom: 14, fontSize: 13 }}>
-              <span style={{ color: 'var(--green)', fontWeight: 600 }}>✓ {importErrors.created} created</span>
-              <span style={{ color: 'var(--blue)', fontWeight: 600 }}>↻ {importErrors.updated} updated</span>
-              {importErrors.errors.length > 0 && <span style={{ color: 'var(--red)', fontWeight: 600 }}>✗ {importErrors.errors.length} failed</span>}
+              <span style={{ color: 'var(--green)', fontWeight: 600 }}>\u2713 {importErrors.created} created</span>
+              <span style={{ color: 'var(--blue)', fontWeight: 600 }}>\u21bb {importErrors.updated} updated</span>
+              {importErrors.errors.length > 0 && <span style={{ color: 'var(--red)', fontWeight: 600 }}>\u2717 {importErrors.errors.length} failed</span>}
             </div>
             {importErrors.errors.length > 0 && (
               <div style={{ marginBottom: 12 }}>
@@ -170,7 +183,7 @@ export default function EmployeesPage() {
                 </div>
               </div>
             )}
-            {importErrors.warnings.length > 0 && (
+            {importErrors.warnings?.length > 0 && (
               <div style={{ marginBottom: 12 }}>
                 <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 6, color: '#d97706' }}>Warnings</div>
                 <div style={{ display: 'grid', gap: 6, maxHeight: 140, overflowY: 'auto' }}>
@@ -180,9 +193,7 @@ export default function EmployeesPage() {
                 </div>
               </div>
             )}
-            <div className="modal-foot">
-              <button className="btn primary" onClick={() => setImportErrors(null)}>Done</button>
-            </div>
+            <div className="modal-foot"><button className="btn primary" onClick={() => setImportErrors(null)}>Done</button></div>
           </div>
         </div>
       )}
@@ -197,50 +208,16 @@ export default function EmployeesPage() {
           <option value="">All companies</option>
           {COMPANIES.map((c) => <option key={c}>{c}</option>)}
         </Select>
+        <span className="muted small" style={{ marginLeft: 'auto' }}>{shown.length} employee{shown.length !== 1 ? 's' : ''}</span>
       </div>
 
-      <div className="table-card">
-        <div className="table-scroll">
-        <table className="sheet emp-table">
-          <thead>
-            <tr>
-              <th style={{ width: 36, textAlign: 'center' }}>
-                <input type="checkbox" checked={shown.length > 0 && selected.size === shown.length} onChange={toggleAll} />
-              </th>
-              <th className="l">Sr.</th><th className="l">Name</th><th className="l">Company</th><th className="l">Designation</th><th className="l">Dept.</th>
-              <th className="l">Place</th><th>CTC/Month</th><th className="l doj">DOJ</th><th className="l">Bank</th><th className="l">Account No.</th><th className="l">IFSC</th><th />
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((e, i) => (
-              <tr key={e.id} style={selected.has(e.id) ? { background: 'var(--blue-soft, #eff6ff)' } : {}}>
-                <td style={{ textAlign: 'center' }}>
-                  <input type="checkbox" checked={selected.has(e.id)} onChange={() => toggleSelect(e.id)} />
-                </td>
-                <td className="l sr">{i + 1}</td>
-                <td className="l"><Link href={`/employees/${e.id}`} className="nm link">{e.name}</Link></td>
-                <td className="l place">{e.company || <span className="muted">—</span>}</td>
-                <td className="l place">{e.designation}</td>
-                <td className="l"><DeptBadge dept={e.dept} /></td>
-                <td className="l place">{e.place}</td>
-                <td className="num mono">{inr(e.ctc)}</td>
-                <td className="l place doj">{fmtDate(e.doj)}</td>
-                <td className="l place">{e.bankName || <span className="muted">—</span>}</td>
-                <td className="l mono">{e.accountNo || <span className="muted">—</span>}</td>
-                <td className="l mono">{e.ifsc || <span className="muted">—</span>}</td>
-                <td className="del">
-                  <Link href={`/employees/${e.id}`} className="icon-btn dark" title="Salary history" aria-label={`Salary history of ${e.name}`}><History size={17} /></Link>
-                  <Link href={`/attendance/${e.id}`} className="icon-btn dark" title="Attendance calendar" aria-label={`Attendance calendar of ${e.name}`}><CalendarDays size={16} /></Link>
-                  <button className="icon-btn dark" title="Edit" onClick={() => setModal(e)} aria-label={`Edit ${e.name}`}><Pencil size={16} /></button>
-                  <button className="icon-btn dark" title="Delete" onClick={() => remove(e)} aria-label={`Delete ${e.name}`}><Trash2 size={16} /></button>
-                </td>
-              </tr>
-            ))}
-            {emps && !shown.length && <tr><td colSpan={13} className="empty">{emps.length ? 'No employees match your search.' : 'No employees yet. Click “Add employee” or import an Excel file.'}</td></tr>}
-            {!emps && <tr><td colSpan={13} className="empty">Loading…</td></tr>}
-          </tbody>
-        </table>
-        </div>
+      {!emps && <div className="empty-card">Loading\u2026</div>}
+      {emps && !shown.length && <div className="empty-card">{emps.length ? 'No employees match your search.' : 'No employees yet. Click \u201cAdd employee\u201d or import an Excel file.'}</div>}
+
+      <div className="emp-grid">
+        {shown.map((e, i) => (
+          <EmpCard key={e.id} e={e} onEdit={setModal} onDelete={remove} delay={i * 40} />
+        ))}
       </div>
 
       {modal && (

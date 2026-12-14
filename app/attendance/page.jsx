@@ -1,48 +1,54 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, Save, Search } from 'lucide-react';
+import { Save, Search, ChevronLeft, ChevronRight, Users } from 'lucide-react';
 import { useApp } from '@/components/providers/AppProvider';
-import DeptBadge from '@/components/ui/DeptBadge';
 import Select from '@/components/ui/Select';
 import { api } from '@/lib/api';
 import { COMPANIES, getDepts } from '@/lib/utils/constants';
 
 const STATUS = [
-  { key: 'present',   label: 'P',  title: 'Present',    color: '#15803d', bg: '#dcfce7' },
-  { key: 'absent',    label: 'A',  title: 'Absent',     color: '#dc2626', bg: '#fee2e2' },
-  { key: 'leave',     label: 'L',  title: 'Leave',      color: '#d97706', bg: '#fef3c7' },
-  { key: 'halfday',   label: 'H',  title: 'Half Day',   color: '#7c3aed', bg: '#ede9fe' },
-  { key: 'holiday',   label: 'HO', title: 'Holiday',    color: '#0369a1', bg: '#e0f2fe' },
-  { key: 'extrawork', label: 'EW', title: 'Extra Work', color: '#b45309', bg: '#fef9c3' },
+  { key: 'present',   label: 'P',  title: 'Present',    color: '#15803d', bg: '#dcfce7', dot: '#22c55e' },
+  { key: 'absent',    label: 'A',  title: 'Absent',     color: '#dc2626', bg: '#fee2e2', dot: '#ef4444' },
+  { key: 'leave',     label: 'L',  title: 'Leave',      color: '#d97706', bg: '#fef3c7', dot: '#f59e0b' },
+  { key: 'halfday',   label: 'H',  title: 'Half Day',   color: '#7c3aed', bg: '#ede9fe', dot: '#8b5cf6' },
+  { key: 'holiday',   label: 'HO', title: 'Holiday',    color: '#0369a1', bg: '#e0f2fe', dot: '#0ea5e9' },
+  { key: 'extrawork', label: 'EW', title: 'Extra Work', color: '#b45309', bg: '#fef9c3', dot: '#eab308' },
 ];
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-function StatusBtn({ current, value, onChange }) {
-  const s = STATUS.find((x) => x.key === value);
-  const active = current === value;
+function avatarColor(name = '') {
+  const colors = ['#2563eb','#7c3aed','#0369a1','#15803d','#b45309','#be185d','#0f766e','#1d4ed8'];
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % colors.length;
+  return colors[h];
+}
+
+function initials(name = '') {
+  return name.split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+}
+
+function StatusChip({ statusKey }) {
+  if (!statusKey) return <span style={{ fontSize: 12, color: '#94a3b8', fontWeight: 500 }}>—</span>;
+  const s = STATUS.find((x) => x.key === statusKey);
   return (
-    <button
-      onClick={() => onChange(active ? null : value)}
-      title={s.title}
-      style={active ? { background: s.bg, color: s.color, borderColor: s.color } : {}}
-      className={`att-status-btn${active ? ' active' : ''}`}
-    >
-      {s.label}
-    </button>
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, background: s.bg, color: s.color, borderRadius: 999, padding: '3px 10px', fontSize: 12, fontWeight: 700 }}>
+      <span style={{ width: 6, height: 6, borderRadius: '50%', background: s.dot, flexShrink: 0 }} />
+      {s.title}
+    </span>
   );
 }
 
 export default function AttendancePage() {
   const { toast } = useApp();
-  const [date, setDate] = useState(today());
-  const [dept, setDept] = useState('');
+  const [date, setDate]       = useState(today());
+  const [dept, setDept]       = useState('');
   const [company, setCompany] = useState('');
-  const [q, setQ] = useState('');
-  const [rows, setRows] = useState(null);
-  const [saved, setSaved] = useState({}); // employeeId -> last saved status
-  const [dirty, setDirty] = useState({}); // employeeId -> status
-  const [saving, setSaving] = useState(false);
+  const [q, setQ]             = useState('');
+  const [rows, setRows]       = useState(null);
+  const [saved, setSaved]     = useState({});
+  const [dirty, setDirty]     = useState({});
+  const [saving, setSaving]   = useState(false);
 
   const load = useCallback(async (d, dp, co) => {
     setRows(null);
@@ -72,8 +78,7 @@ export default function AttendancePage() {
   }
 
   async function save() {
-    const records = Object.entries(dirty)
-      .map(([employeeId, status]) => ({ employeeId, status }));
+    const records = Object.entries(dirty).map(([employeeId, status]) => ({ employeeId, status }));
     if (!records.length) { toast('No changes to save', 'warn'); return; }
     setSaving(true);
     try {
@@ -83,6 +88,7 @@ export default function AttendancePage() {
       toast(`Saved${unmarked ? ` (${unmarked} unmarked)` : ''} for ${changed} employee${changed > 1 ? 's' : ''}`);
       const res = await api.getDaily(date, dept, company);
       setRows(res.data);
+      setSaved(Object.fromEntries(res.data.map((r) => [r.employeeId, r.status ?? null])));
       setDirty({});
     } catch (e) { toast(e.message, 'error'); }
     finally { setSaving(false); }
@@ -100,6 +106,12 @@ export default function AttendancePage() {
     setRows((prev) => prev.map((r) => shown.find((s) => s.employeeId === r.employeeId) ? { ...r, status } : r));
   }
 
+  function shiftDate(days) {
+    const d = new Date(date);
+    d.setDate(d.getDate() + days);
+    setDate(d.toISOString().slice(0, 10));
+  }
+
   const counts = useMemo(() => {
     const c = { present: 0, absent: 0, leave: 0, halfday: 0, holiday: 0, extrawork: 0, unmarked: 0 };
     (rows || []).forEach((r) => r.status ? c[r.status]++ : c.unmarked++);
@@ -107,45 +119,80 @@ export default function AttendancePage() {
   }, [rows]);
 
   const dirtyCount = Object.keys(dirty).length;
+  const total = rows?.length ?? 0;
+
+  // formatted date display
+  const dateObj = new Date(date + 'T00:00:00');
+  const isToday = date === today();
+  const dayName = dateObj.toLocaleDateString('en-IN', { weekday: 'long' });
+  const dateLabel = dateObj.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
 
   return (
     <>
+      {/* ── Header ── */}
       <div className="page-head">
         <div>
           <div className="eyebrow">Daily tracking</div>
           <h1 className="h1">Attendance</h1>
-          <p className="sub">{rows ? `${rows.length} employees` : 'Loading…'}</p>
+          <p className="sub">{rows ? `${total} employees` : 'Loading…'}</p>
         </div>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className="month-input"
-            style={{ fontFamily: 'var(--mono)' }}
-          />
+          <button className="btn" onClick={() => shiftDate(-1)} style={{ padding: '8px 10px' }}><ChevronLeft size={16} /></button>
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+            <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)}
+              className="month-input" style={{ fontFamily: 'var(--mono)', paddingRight: 12 }} />
+          </div>
+          <button className="btn" onClick={() => shiftDate(1)} style={{ padding: '8px 10px' }}><ChevronRight size={16} /></button>
+          {!isToday && (
+            <button className="btn" onClick={() => setDate(today())} style={{ fontSize: 12 }}>Today</button>
+          )}
           <button className="btn primary" onClick={save} disabled={saving || !dirtyCount}>
             <Save size={15} /> {saving ? 'Saving…' : `Save${dirtyCount ? ` (${dirtyCount})` : ''}`}
           </button>
         </div>
       </div>
 
-      {/* summary pills */}
-      <div className="att-summary">
+      {/* ── Date banner ── */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, background: '#fff', border: '1px solid var(--line)', borderRadius: 14, padding: '14px 20px', marginBottom: 20 }}>
+        <div style={{ width: 48, height: 48, borderRadius: 12, background: isToday ? 'var(--blue)' : '#1e293b', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+          <span style={{ fontSize: 9, fontWeight: 700, color: isToday ? '#bfdbfe' : '#64748b', letterSpacing: 1, textTransform: 'uppercase' }}>{dateObj.toLocaleDateString('en-IN', { month: 'short' })}</span>
+          <span style={{ fontSize: 20, fontWeight: 800, color: '#fff', lineHeight: 1 }}>{dateObj.getDate()}</span>
+        </div>
+        <div>
+          <div style={{ fontWeight: 700, fontSize: 16, color: '#1e293b' }}>{dayName}{isToday && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, background: '#dbeafe', color: '#1d4ed8', borderRadius: 999, padding: '2px 8px' }}>Today</span>}</div>
+          <div style={{ fontSize: 13, color: '#64748b', marginTop: 2 }}>{dateLabel}</div>
+        </div>
+        <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {STATUS.map((s) => (
+            <button key={s.key} onClick={() => markAll(s.key)}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, background: s.bg, color: s.color, border: `1.5px solid ${s.dot}33`, borderRadius: 8, padding: '5px 11px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+              {s.label} All
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* ── Summary pills ── */}
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 20 }}>
         {STATUS.map((s) => (
-          <span key={s.key} className="att-pill" style={{ background: s.bg, color: s.color }}>
-            {s.title}: <b>{counts[s.key]}</b>
-          </span>
+          <div key={s.key} style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#fff', border: '1px solid var(--line)', borderRadius: 10, padding: '8px 14px' }}>
+            <span style={{ width: 8, height: 8, borderRadius: '50%', background: s.dot, flexShrink: 0 }} />
+            <span style={{ fontSize: 12, color: '#64748b', fontWeight: 500 }}>{s.title}</span>
+            <span style={{ fontSize: 15, fontWeight: 800, color: s.color }}>{counts[s.key]}</span>
+          </div>
         ))}
         {counts.unmarked > 0 && (
-          <span className="att-pill" style={{ background: '#f1f5f9', color: '#64748b' }}>
-            Unmarked: <b>{counts.unmarked}</b>
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#f8fafc', border: '1px solid var(--line)', borderRadius: 10, padding: '8px 14px' }}>
+            <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#94a3b8', flexShrink: 0 }} />
+            <span style={{ fontSize: 12, color: '#64748b', fontWeight: 500 }}>Unmarked</span>
+            <span style={{ fontSize: 15, fontWeight: 800, color: '#64748b' }}>{counts.unmarked}</span>
+          </div>
         )}
       </div>
 
+      {/* ── Filters ── */}
       <div className="filters">
-        <label className="search"><Search size={16} /><input placeholder="Search employees" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+        <label className="search"><Search size={16} /><input placeholder="Search employees…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
         <Select value={dept} onChange={setDept} className="w-dept">
           <option value="">All departments</option>
           {getDepts().map((d) => <option key={d}>{d}</option>)}
@@ -154,54 +201,87 @@ export default function AttendancePage() {
           <option value="">All companies</option>
           {COMPANIES.map((c) => <option key={c}>{c}</option>)}
         </Select>
-        <div style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
-          {STATUS.map((s) => (
-            <button key={s.key} className="btn" style={{ fontSize: 12, padding: '6px 10px' }} onClick={() => markAll(s.key)}>
-              Mark all {s.title}
-            </button>
-          ))}
-        </div>
+        {rows && (
+          <span style={{ marginLeft: 'auto', fontSize: 13, color: '#94a3b8', fontWeight: 500 }}>
+            {shown.length}{shown.length !== total ? `/${total}` : ''} employees
+          </span>
+        )}
       </div>
 
-      <div className="table-card">
-        <div className="table-scroll">
-          <table className="sheet" style={{ minWidth: 640 }}>
-            <thead>
-              <tr>
-                <th className="l" style={{ width: 40 }}>Sr.</th>
-                <th className="l">Name</th>
-                <th className="l">Dept.</th>
-                <th className="l">Company</th>
-                <th style={{ textAlign: 'center', minWidth: 220 }}>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((r, i) => (
-                <tr key={r.employeeId} className={dirty[r.employeeId] !== undefined ? 'att-row-dirty' : ''}>
-                  <td className="l sr">{i + 1}</td>
-                  <td className="l"><span className="nm">{r.name}</span></td>
-                  <td className="l"><DeptBadge dept={r.dept} /></td>
-                  <td className="l place">{r.company || <span className="muted">—</span>}</td>
-                  <td>
-                    <div className="att-status-group">
-                      {STATUS.map((s) => (
-                        <StatusBtn key={s.key} current={r.status} value={s.key} onChange={(v) => setStatus(r.employeeId, v)} />
-                      ))}
-                      {r.status && (
-                        <span className="att-current-label" style={{ color: STATUS.find((x) => x.key === r.status)?.color }}>
-                          <Check size={12} /> {STATUS.find((x) => x.key === r.status)?.title}
-                        </span>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {rows && !shown.length && <tr><td colSpan={5} className="empty">No employees found.</td></tr>}
-              {!rows && <tr><td colSpan={5} className="empty">Loading…</td></tr>}
-            </tbody>
-          </table>
+      {/* ── Employee cards ── */}
+      {!rows && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 12 }}>
+          {[1,2,3,4,5,6].map((i) => <div key={i} className="skel" style={{ height: 88, borderRadius: 14, width: '100%' }} />)}
         </div>
-      </div>
+      )}
+
+      {rows && shown.length === 0 && (
+        <div style={{ textAlign: 'center', padding: '48px 0', color: '#94a3b8', background: '#fff', border: '1px solid var(--line)', borderRadius: 16 }}>
+          <Users size={32} color="#cbd5e1" style={{ marginBottom: 10, display: 'block', margin: '0 auto 10px' }} />
+          <div style={{ fontWeight: 600, fontSize: 14 }}>No employees found</div>
+        </div>
+      )}
+
+      {rows && shown.length > 0 && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 12 }}>
+          {shown.map((r, i) => {
+            const isDirty = dirty[r.employeeId] !== undefined;
+            const s = r.status ? STATUS.find((x) => x.key === r.status) : null;
+            return (
+              <div key={r.employeeId} style={{
+                background: '#fff',
+                border: `1.5px solid ${isDirty ? '#fbbf24' : s ? s.dot + '44' : 'var(--line)'}`,
+                borderRadius: 14,
+                padding: '14px 16px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 12,
+                transition: 'border-color .15s, box-shadow .15s',
+                boxShadow: isDirty ? '0 0 0 3px #fbbf2422' : 'none',
+              }}>
+                {/* top row */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <div style={{ width: 40, height: 40, borderRadius: 10, background: avatarColor(r.name), color: '#fff', fontSize: 14, fontWeight: 700, display: 'grid', placeItems: 'center', flexShrink: 0 }}>
+                    {initials(r.name)}
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontWeight: 700, fontSize: 14, color: '#1e293b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}</div>
+                    <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 1 }}>{r.dept || '—'}{r.company ? ` · ${r.company}` : ''}</div>
+                  </div>
+                  <div style={{ flexShrink: 0 }}>
+                    <StatusChip statusKey={r.status} />
+                  </div>
+                </div>
+
+                {/* status buttons */}
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {STATUS.map((st) => {
+                    const active = r.status === st.key;
+                    return (
+                      <button key={st.key} onClick={() => setStatus(r.employeeId, active ? null : st.key)}
+                        title={st.title}
+                        style={{
+                          flex: 1, minWidth: 36,
+                          height: 34,
+                          border: `1.5px solid ${active ? st.dot : '#e2e8f0'}`,
+                          borderRadius: 8,
+                          background: active ? st.bg : '#f8fafc',
+                          color: active ? st.color : '#94a3b8',
+                          fontWeight: active ? 800 : 600,
+                          fontSize: 12,
+                          cursor: 'pointer',
+                          transition: 'all .12s',
+                        }}>
+                        {st.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </>
   );
 }
