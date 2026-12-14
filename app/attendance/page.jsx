@@ -1,6 +1,7 @@
 'use client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Save, Search, ChevronLeft, ChevronRight, Users } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Save, Search, ChevronLeft, ChevronRight, Users, FileUp } from 'lucide-react';
 import { useApp } from '@/components/providers/AppProvider';
 import Select from '@/components/ui/Select';
 import { api } from '@/lib/api';
@@ -41,6 +42,8 @@ function StatusChip({ statusKey }) {
 
 export default function AttendancePage() {
   const { toast } = useApp();
+  const fileRef = useRef(null);
+  const [importModal, setImportModal] = useState(null); // null | { month, state:'idle'|'loading'|'done'|'error', result, error }
   const [date, setDate]       = useState(today());
   const [dept, setDept]       = useState('');
   const [company, setCompany] = useState('');
@@ -121,6 +124,23 @@ export default function AttendancePage() {
   const dirtyCount = Object.keys(dirty).length;
   const total = rows?.length ?? 0;
 
+  async function onImportFile(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const month = importModal?.month;
+    if (!month) return;
+    setImportModal((m) => ({ ...m, state: 'loading' }));
+    try {
+      const r = await api.importAttendance(file, month);
+      setImportModal((m) => ({ ...m, state: 'done', result: r }));
+      await load(date, dept, company);
+      setDirty({});
+    } catch (err) {
+      setImportModal((m) => ({ ...m, state: 'error', error: err.message }));
+    }
+  }
+
   // formatted date display
   const dateObj = new Date(date + 'T00:00:00');
   const isToday = date === today();
@@ -146,8 +166,11 @@ export default function AttendancePage() {
           {!isToday && (
             <button className="btn" onClick={() => setDate(today())} style={{ fontSize: 12 }}>Today</button>
           )}
-          <button className="btn primary" onClick={save} disabled={saving || !dirtyCount}>
-            <Save size={15} /> {saving ? 'Saving…' : `Save${dirtyCount ? ` (${dirtyCount})` : ''}`}
+          <button className="btn primary" onClick={save} disabled={saving || !dirtyCount} title={!dirtyCount ? 'No manual changes to save' : ''}>
+            <Save size={15} /> {saving ? 'Saving…' : dirtyCount ? `Save (${dirtyCount})` : 'No changes'}
+          </button>
+          <button className="btn" onClick={() => setImportModal({ month: date.slice(0, 7), state: 'idle' })}>
+            <FileUp size={15} /> Import Month
           </button>
         </div>
       </div>
@@ -282,6 +305,111 @@ export default function AttendancePage() {
           })}
         </div>
       )}
+
+      {/* hidden file input */}
+      <input ref={fileRef} type="file" accept=".xlsx,.xls" hidden onChange={onImportFile} />
+
+      {/* Import modal — portal so fixed overlay works */}
+      {importModal && typeof document !== 'undefined' && createPortal(
+        <div className="overlay" onMouseDown={(e) => {
+          if (e.target === e.currentTarget && importModal.state !== 'loading') setImportModal(null);
+        }}>
+          <div className="modal" style={{ maxWidth: 420 }}>
+
+            {/* ── idle: pick month + upload ── */}
+            {importModal.state === 'idle' && (<>
+              <div className="modal-head"><h3>Import Monthly Attendance</h3></div>
+              <p style={{ margin: '0 0 14px', color: 'var(--muted)', lineHeight: 1.6, fontSize: 13 }}>
+                Excel format: <b>Name column</b> + day columns <b>1–31</b>.<br />
+                Values: <b>P</b> Present · <b>A</b> Absent · <b>L</b> Leave · <b>H / HD</b> Half Day · <b>HO</b> Holiday · <b>EW</b> Extra Work
+              </p>
+              <label style={{ display: 'grid', gap: 6, fontWeight: 500, color: '#334155', marginBottom: 4 }}>
+                Month
+                <input type="month" value={importModal.month}
+                  onChange={(e) => e.target.value && setImportModal((m) => ({ ...m, month: e.target.value }))}
+                  style={{ border: '1px solid var(--line)', borderRadius: 10, padding: '9px 12px', fontSize: 14 }} />
+              </label>
+              <div className="modal-foot">
+                <button className="btn" onClick={() => setImportModal(null)}>Cancel</button>
+                <button className="btn primary" onClick={() => fileRef.current?.click()}>
+                  <FileUp size={15} /> Choose File
+                </button>
+              </div>
+            </>)}
+
+            {/* ── loading ── */}
+            {importModal.state === 'loading' && (
+              <div style={{ textAlign: 'center', padding: '32px 20px' }}>
+                <div className="import-excel" style={{ margin: '0 auto 20px' }}>
+                  <div className="doc">
+                    <div className="doc-row h" />
+                    {[...Array(6)].map((_, i) => <div key={i} className="doc-row" style={{ width: `${60 + (i % 3) * 15}%` }} />)}
+                  </div>
+                  <div className="scan-line" />
+                  <div className="corner" />
+                </div>
+                <div className="import-title">Importing attendance…</div>
+                <div className="import-sub">Reading records and syncing sheet</div>
+                <div className="import-dots"><span /><span /><span /></div>
+              </div>
+            )}
+
+            {/* ── done ── */}
+            {importModal.state === 'done' && (<>
+              <div className="modal-head">
+                <h3 style={{ color: 'var(--green)', display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontSize: 20 }}>✓</span> Import Complete
+                </h3>
+              </div>
+              <p style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--muted)', lineHeight: 1.5 }}>
+                Attendance has been <b style={{ color: 'var(--green)' }}>saved automatically</b>. No manual save needed.
+              </p>
+              <div style={{ display: 'grid', gap: 10, marginBottom: 16 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 14px', background: '#f0fdf4', borderRadius: 10, border: '1px solid #bbf7d0' }}>
+                  <span style={{ color: '#166534', fontWeight: 500 }}>Records imported</span>
+                  <b style={{ color: '#15803d' }}>{importModal.result.total}</b>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 14px', background: '#f0fdf4', borderRadius: 10, border: '1px solid #bbf7d0' }}>
+                  <span style={{ color: '#166534', fontWeight: 500 }}>Employees synced</span>
+                  <b style={{ color: '#15803d' }}>{importModal.result.employees}</b>
+                </div>
+              </div>
+              {importModal.result.warnings?.length > 0 && (
+                <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 10, padding: '10px 14px', marginBottom: 16 }}>
+                  <div style={{ fontWeight: 600, color: '#92400e', marginBottom: 6, fontSize: 13 }}>⚠ {importModal.result.warnings.length} warning(s)</div>
+                  <div style={{ display: 'grid', gap: 4, maxHeight: 120, overflowY: 'auto' }}>
+                    {importModal.result.warnings.map((w, i) => (
+                      <div key={i} style={{ fontSize: 12, color: '#78350f' }}>{w}</div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <div className="modal-foot">
+                <button className="btn primary" onClick={() => setImportModal(null)}>Done</button>
+              </div>
+            </>)}
+
+            {/* ── error ── */}
+            {importModal.state === 'error' && (<>
+              <div className="modal-head">
+                <h3 style={{ color: 'var(--red)', display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontSize: 20 }}>✕</span> Import Failed
+                </h3>
+              </div>
+              <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 10, padding: '12px 14px', marginBottom: 16, color: '#991b1b', fontSize: 13, lineHeight: 1.5 }}>
+                {importModal.error}
+              </div>
+              <div className="modal-foot">
+                <button className="btn" onClick={() => setImportModal(null)}>Close</button>
+                <button className="btn primary" onClick={() => {
+                  setImportModal((m) => ({ ...m, state: 'idle' }));
+                }}>Try Again</button>
+              </div>
+            </>)}
+
+          </div>
+        </div>
+      , document.body)}
     </>
   );
 }
