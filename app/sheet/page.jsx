@@ -217,32 +217,36 @@ export default function SheetPage() {
         <button className="btn primary" disabled={!remaining.length || busy} onClick={() => add(remaining.map((e) => e.id))}>
           <CalendarPlus size={16} /> Add all ({remaining.length})
         </button>
-        <button className="btn" disabled={syncing} onClick={syncFromDaily} title={company ? `Sync ${company} employees from daily attendance` : 'Pull present/absent/leave counts from daily attendance marks'}>
-          <CalendarCheck size={16} /> {syncing ? 'Syncing…' : company ? `Sync ${company}` : 'Sync from daily'}
-        </button>
-        <button className="btn" disabled={locking || !shown.length} onClick={unlockAll} title={`Unlock ${company || 'all'} rows`}>
-          <LockOpen size={15} /> {locking ? '…' : company ? `Unlock ${company}` : 'Unlock all'}
-        </button>
-        <button className="btn" disabled={locking || !shown.length} onClick={lockAll} title={`Lock ${company || 'all'} rows`}>
-          <Lock size={15} /> {locking ? '…' : company ? `Lock ${company}` : 'Lock all'}
-        </button>
-        {!IS_MOCK && (
-          <button className="btn" onClick={() => setShowHolidays(true)} title="Manage paid holidays for this month">
-            <CalendarHeart size={16} /> Holidays
+        <div className="add-bar-group">
+          <button className="btn" disabled={syncing} onClick={syncFromDaily} title={company ? `Sync ${company} employees from daily attendance` : 'Pull present/absent/leave counts from daily attendance marks'}>
+            <CalendarCheck size={16} /> {syncing ? 'Syncing…' : 'Sync'}
           </button>
-        )}
+          <button className="btn" disabled={locking || !shown.length} onClick={unlockAll} title={`Unlock ${company || 'all'} rows`}>
+            <LockOpen size={15} />
+          </button>
+          <button className="btn" disabled={locking || !shown.length} onClick={lockAll} title={`Lock ${company || 'all'} rows`}>
+            <Lock size={15} />
+          </button>
+          {!IS_MOCK && (
+            <button className="btn" onClick={() => setShowHolidays(true)} title="Manage paid holidays for this month">
+              <CalendarHeart size={16} />
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="filters">
         <label className="search"><Search size={16} /><input placeholder="Search name, designation, place" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-        <Select value={dept} onChange={setDept} className="w-dept">
-          <option value="">All departments</option>
-          {getDepts().map((d) => <option key={d}>{d}</option>)}
-        </Select>
-        <Select value={company} onChange={setCompany} className="w-dept">
-          <option value="">All companies</option>
-          {COMPANIES.map((c) => <option key={c}>{c}</option>)}
-        </Select>
+        <div className="filters-selects">
+          <Select value={dept} onChange={setDept} className="w-dept">
+            <option value="">All departments</option>
+            {getDepts().map((d) => <option key={d}>{d}</option>)}
+          </Select>
+          <Select value={company} onChange={setCompany} className="w-dept">
+            <option value="">All companies</option>
+            {COMPANIES.map((c) => <option key={c}>{c}</option>)}
+          </Select>
+        </div>
         <div className="sum">
           <span>Gross <b className="mono">{inr(totals.gross)}</b></span>
           <span>Absent <b className="mono red">{num(totals.absent)}</b></span>

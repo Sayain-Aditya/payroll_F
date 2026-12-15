@@ -3,7 +3,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import {
   LayoutDashboard, CalendarDays, TableProperties,
-  Users, FileText, BarChart3,
+  Users, FileText, BarChart3, ChevronLeft, ChevronRight,
 } from 'lucide-react';
 import Sidebar from '@/components/layout/Sidebar';
 import AlertBell from '@/components/features/AlertBell';
@@ -69,6 +69,25 @@ function DesktopTopBar() {
   );
 }
 
+function MobileTopBar() {
+  const { month, setMonth } = useApp();
+  function shift(delta) {
+    const [y, m] = month.split('-').map(Number);
+    const d = new Date(y, m - 1 + delta);
+    setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+  }
+  return (
+    <div className="mobile-topbar">
+      <div className="mobile-month">
+        <button className="mob-nav-btn" onClick={() => shift(-1)}><ChevronLeft size={16} /></button>
+        <input className="month-input mob-month-input" type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
+        <button className="mob-nav-btn" onClick={() => shift(1)}><ChevronRight size={16} /></button>
+      </div>
+      <AlertBell month={month} />
+    </div>
+  );
+}
+
 export default function Shell({ children }) {
   const path = usePathname();
   const prevPath = useRef(path);
@@ -88,6 +107,7 @@ export default function Shell({ children }) {
       <Sidebar />
       <main className="app-main">
         <DesktopTopBar />
+        <MobileTopBar />
         <div key={animKey} className="page page-enter">{children}</div>
       </main>
       <FloatingNav />
