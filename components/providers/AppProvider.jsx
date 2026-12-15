@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useRouter } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, Trash2, XCircle } from 'lucide-react';
 import { api } from '@/lib/api';
+import { invalidate } from '@/lib/cache';
 import { loadSettings } from '@/lib/utils/settings';
 import { currentMonth } from '@/lib/utils/format';
 
@@ -151,6 +152,8 @@ export default function AppProvider({ children }) {
       const r = await api.importExcel(file, m, company);
       toast(`Imported ${r.total} employees · ${r.created} new, ${r.updated} updated`);
       if (r.warnings?.length) toast(`${r.warnings.length} warning(s): ${r.warnings[0]}`, 'warn');
+      invalidate(`sheet:${m}`);
+      invalidate('employees');
       refresh();
       router.push('/sheet');
     } catch (err) {

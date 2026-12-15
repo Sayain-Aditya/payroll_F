@@ -123,16 +123,21 @@ export default function SheetPage() {
   }
 
   async function lockAll() {
+    const targets = shown.filter((r) => !r.manualOverride);
+    if (!targets.length) return;
     setLocking(true);
     try {
-      await Promise.all(shown.filter((r) => !r.manualOverride).map((r) => api.setOverride(r.id, month)));
-      await load();
+      await api.bulkLock(targets.map((r) => r.id), true, month);
+      const lockedIds = new Set(targets.map((r) => r.id));
+      setRows((rs) => rs.map((r) => lockedIds.has(r.id) ? { ...r, manualOverride: true } : r));
       toast(`All ${company ? company + ' ' : ''}rows locked`);
     } catch (e) { toast(e.message, 'error'); }
     finally { setLocking(false); }
   }
 
   async function unlockAll() {
+    const targets = shown.filter((r) => r.manualOverride);
+    if (!targets.length) return;
     const ok = await confirm({
       title: 'Unlock rows',
       message: `Unlock all ${company ? company + ' ' : ''}rows? The next daily sync will overwrite any manual edits.`,
@@ -141,8 +146,9 @@ export default function SheetPage() {
     if (!ok) return;
     setLocking(true);
     try {
-      await Promise.all(shown.filter((r) => r.manualOverride).map((r) => api.resetOverride(r.id, month)));
-      await load();
+      await api.bulkLock(targets.map((r) => r.id), false, month);
+      const unlockedIds = new Set(targets.map((r) => r.id));
+      setRows((rs) => rs.map((r) => unlockedIds.has(r.id) ? { ...r, manualOverride: false } : r));
       toast(`All ${company ? company + ' ' : ''}rows unlocked`);
     } catch (e) { toast(e.message, 'error'); }
     finally { setLocking(false); }
